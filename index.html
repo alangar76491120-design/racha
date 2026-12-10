@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Tu app de mejora personal: objetivos diarios, racha, calendario y progreso.">
+<meta name="theme-color" content="#0c0f15">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Racha">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="iconos/favicon-32.png">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<style>
+  :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  body { margin: 0; -webkit-tap-highlight-color: transparent; }
+  img { max-width: 100%; }
+</style>
+<title>Racha</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: panel de una pantalla. Escritorio: Mascota · Objetivos · Calendario / Progreso · Logros / Notas · Recordatorios.
+   Movil: una seccion cada vez, con menu fijo abajo. El color de acento (--e) cambia con la racha. */
+:root {
+  --bg: #0c0f15;
+  --panel: #141922;
+  --panel-2: #1a2130;
+  --line: #242c3a;
+  --fg: #eaedf3;
+  --muted: #8b94a6;
+  --e: 243,169,60;                       /* acento: color de la racha (lo cambia el codigo) */
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-num: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --r: 16px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { background: var(--bg); color: var(--fg); }
+body {
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+  background-image: radial-gradient(900px 420px at 15% -10%, rgba(var(--e),.10), transparent 70%);
+  background-repeat: no-repeat;
+  transition: background-image .6s;
+}
+.app { max-width: 1260px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid rgb(var(--e)); outline-offset: 2px; }
+.acc { color: rgb(var(--e)); }
+
+/* Cabecera */
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.brand h1 { font-family: var(--font-display); font-weight: 800; font-size: 30px; margin: 0; letter-spacing: -.02em; }
+.brand h1 i { font-style: normal; color: rgb(var(--e)); }
+.brand span { color: var(--muted); }
+.pill { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid rgba(var(--e),.45); border-radius: 999px; padding: 6px 14px 6px 10px; box-shadow: 0 0 24px rgba(var(--e),.18); }
+.pill svg { width: 22px; height: 22px; }
+.pill b { font-family: var(--font-num); font-size: 18px; color: rgb(var(--e)); }
+.pill small { color: var(--muted); }
+
+.demo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 1px dashed rgba(var(--e),.5); border-radius: var(--r); padding: 10px 14px; color: var(--muted); font-size: 14px; }
+
+.btn { background: rgb(var(--e)); color: #140d03; border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 600; }
+.btn.ghost { background: rgba(var(--e),.14); color: rgb(var(--e)); border: 1px solid rgba(var(--e),.45); }
+.btn.plain { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.icon-btn { background: none; border: 0; color: var(--muted); padding: 6px; border-radius: 8px; line-height: 0; }
+.icon-btn:hover { color: var(--fg); background: var(--panel-2); }
+.icon-btn svg { width: 16px; height: 16px; }
+
+/* Rejilla */
+.grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; align-items: start; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.c-pet { grid-column: span 4; } .c-hoy { grid-column: span 4; } .c-cal { grid-column: span 4; }
+.c-prog { grid-column: span 7; } .c-logros { grid-column: span 5; }
+.c-notas { grid-column: span 7; } .c-rec { grid-column: span 5; }
+@media (max-width: 1100px) { .c-pet, .c-hoy, .c-cal { grid-column: span 6; } .c-cal { grid-column: span 12; } .c-prog, .c-logros { grid-column: span 12; } .c-notas, .c-rec { grid-column: span 6; } }
+.card h2 { font-family: var(--font-display); font-weight: 700; font-size: 18px; margin: 0; letter-spacing: -.01em; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.label { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+
+/* Mascota */
+.c-pet { align-items: center; text-align: center; background: radial-gradient(120% 80% at 50% 30%, rgba(var(--e),.16), var(--panel) 65%); border-color: rgba(var(--e),.35); }
+.pet { width: 190px; height: 210px; max-width: 100%; }
+.pet .cuerpo { transform-box: fill-box; transform-origin: 50% 100%; animation: llama 2.6s ease-in-out infinite; }
+@keyframes llama { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.03,.97); } }
+.pet-name { font-family: var(--font-display); font-weight: 800; font-size: 26px; margin: -6px 0 0; }
+.pet-streak { font-family: var(--font-num); font-size: 48px; font-weight: 700; line-height: 1; color: rgb(var(--e)); text-shadow: 0 0 28px rgba(var(--e),.5); }
+.pet-sub { color: var(--muted); font-size: 14px; margin: 0; }
+.next { width: 100%; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.bar { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, rgba(var(--e),.55), rgb(var(--e))); transition: width .5s; }
+
+/* Objetivos */
+.today-top { display: flex; align-items: center; gap: 16px; }
+.ring { width: 84px; height: 84px; flex: none; }
+.ring text { font-family: var(--font-num); fill: var(--fg); font-weight: 700; }
+.today-top strong { display: block; font-size: 17px; }
+.today-top span { color: var(--muted); font-size: 14px; }
+.habits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.habit { display: flex; align-items: center; gap: 4px; }
+.habit .tick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; transition: border-color .15s, background .15s; }
+.habit .tick:hover { border-color: rgba(var(--e),.5); }
+.habit .txt { min-width: 0; display: flex; flex-direction: column; }
+.habit .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.habit .meta { font-size: 12px; color: var(--muted); }
+.dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--muted); flex: none; display: grid; place-items: center; transition: all .2s; }
+.habit.done .tick { background: rgba(var(--e),.10); border-color: rgba(var(--e),.4); }
+.habit.done .dot { background: rgb(var(--e)); border-color: rgb(var(--e)); box-shadow: 0 0 12px rgba(var(--e),.6); }
+.habit.done .dot::after { content: ""; width: 9px; height: 5px; border: solid #140d03; border-width: 0 0 2px 2px; transform: rotate(-45deg) translate(1px,-1px); }
+.habit.done .name { color: var(--muted); text-decoration: line-through; }
+.rest { color: var(--muted); font-size: 14px; margin: 0; padding: 10px 0; }
+
+/* Editor de objetivo */
+.editor { background: var(--bg); border: 1px solid rgba(var(--e),.4); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field input[type=text], .field input[type=time], form.add input { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0; }
+input::placeholder, textarea::placeholder { color: var(--muted); }
+.days { display: flex; gap: 5px; flex-wrap: wrap; }
+.days button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-weight: 600; font-size: 13px; }
+.days button[aria-pressed="true"] { background: rgb(var(--e)); border-color: rgb(var(--e)); color: #140d03; }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.presets button { background: none; border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; font-size: 12px; color: var(--muted); }
+.check { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.check input[type=checkbox] { accent-color: rgb(var(--e)); width: 17px; height: 17px; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.row-btns .del-h { margin-left: auto; background: none; border: 0; color: #ff7a7a; font-size: 14px; }
+
+/* Calendario */
+.nav { display: flex; align-items: center; gap: 4px; }
+.nav button { background: none; border: 1px solid var(--line); border-radius: 8px; width: 30px; height: 30px; color: var(--muted); }
+.month { min-width: 130px; text-align: center; font-weight: 600; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal .wd { text-align: center; font-size: 11px; color: var(--muted); }
+.day { aspect-ratio: 1; max-width: 100%; border-radius: 9px; border: 1px solid transparent; background: var(--bg); font-family: var(--font-num); font-size: 12px; color: var(--muted); display: grid; place-items: center; padding: 0; transition: transform .1s; }
+.day:not(:disabled):hover { transform: scale(1.06); }
+.day[data-l="1"] { background: rgba(var(--e),.15); color: var(--fg); }
+.day[data-l="2"] { background: rgba(var(--e),.33); color: var(--fg); }
+.day[data-l="3"] { background: rgba(var(--e),.58); color: var(--fg); }
+.day[data-l="4"] { background: rgb(var(--e)); color: #140d03; font-weight: 700; box-shadow: 0 0 10px rgba(var(--e),.35); }
+.day[data-l="d"] { background: repeating-linear-gradient(135deg, var(--bg) 0 4px, var(--panel-2) 4px 8px); }
+.day.future { opacity: .35; cursor: default; }
+.day.today { border-color: var(--fg); }
+.day.sel { outline: 2px solid rgb(var(--e)); outline-offset: 1px; }
+.legend { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+/* Progreso */
+.seg { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.seg button { background: none; border: 0; border-radius: 7px; padding: 4px 12px; color: var(--muted); font-size: 13px; }
+.seg button[aria-pressed="true"] { background: rgba(var(--e),.18); color: rgb(var(--e)); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+@media (max-width: 520px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+.stat { background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.stat b { display: block; font-family: var(--font-num); font-size: 22px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12px; color: var(--muted); }
+.up { color: #5ee0a0; } .down { color: #ff7a7a; }
+.chart { width: 100%; height: auto; display: block; }
+.chart text { font-family: var(--font-num); font-size: 10px; fill: var(--muted); }
+.chart .val { fill: var(--fg); font-size: 9.5px; }
+.per { display: flex; flex-direction: column; gap: 10px; }
+.per-row { display: grid; grid-template-columns: minmax(0, 1fr) 2fr 44px; align-items: center; gap: 10px; font-size: 14px; }
+.per-row span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.per-row b { font-family: var(--font-num); text-align: right; font-size: 13px; }
+
+/* Logros */
+.evol { display: flex; justify-content: space-between; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
+.evol figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 54px; }
+.evol svg { width: 52px; height: 58px; }
+.evol figcaption { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.3; }
+.evol figure.lock svg { filter: grayscale(1) brightness(.35); }
+.evol figure.now figcaption b { color: rgb(var(--e)); }
+.medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.medal { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 10px 6px; border-radius: 12px; background: var(--bg); }
+.medal svg { width: 48px; height: 48px; }
+.medal b { font-size: 12.5px; line-height: 1.2; }
+.medal small { font-size: 11px; color: var(--muted); line-height: 1.3; }
+.medal.lock svg { filter: grayscale(1) brightness(.45); }
+.medal.lock b { color: var(--muted); }
+.medal .bar { width: 80%; height: 4px; }
+
+/* Notas y recordatorios */
+textarea { width: 100%; min-height: 160px; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; line-height: 1.6; }
+.saved { font-size: 12px; color: var(--muted); }
+.rems { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rem { display: flex; align-items: center; gap: 12px; padding: 9px 2px 9px 4px; border-bottom: 1px solid var(--line); }
+.rem time { font-family: var(--font-num); color: rgb(var(--e)); font-size: 13px; width: 44px; flex: none; }
+.rem span { flex: 1; min-width: 0; }
+.rem.done span, .rem.done time { color: var(--muted); text-decoration: line-through; }
+.rem input[type=checkbox] { accent-color: rgb(var(--e)); width: 17px; height: 17px; }
+form.add { display: flex; gap: 8px; }
+form.add input#remTexto { flex: 1; }
+form.add input[type=time] { width: 108px; }
+.empty { color: var(--muted); font-size: 14px; margin: 0; }
+.hint { font-size: 12px; color: var(--muted); margin: 0; }
+
+/* Avisos (toasts) */
+.toasts { position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); z-index: 50; display: flex; flex-direction: column; gap: 10px; width: min(360px, calc(100vw - 32px)); }
+.toast { background: var(--panel-2); border: 1px solid rgba(var(--e),.55); border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; box-shadow: 0 12px 40px rgba(0,0,0,.5), 0 0 30px rgba(var(--e),.15); animation: entra .3s ease-out; }
+.toast .ico { width: 34px; height: 34px; flex: none; }
+.toast p { margin: 0; font-size: 14px; }
+.toast p b { display: block; font-size: 15px; }
+.toast .acts { display: flex; gap: 6px; margin-top: 8px; }
+.toast .acts button { padding: 5px 10px; font-size: 13px; }
+@keyframes entra { from { transform: translateY(-10px); opacity: 0; } }
+
+/* Prototipo 3: escudos, cantidades, animo, plantillas, mapa del año */
+.pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill.shield { border-color: rgba(120,170,255,.45); box-shadow: none; }
+.pill.shield b { color: #8db8ff; }
+.habit .ic { font-size: 20px; width: 26px; text-align: center; flex: none; }
+.habit .txt { flex: 1; }
+.habit .cnt { font-family: var(--font-num); font-size: 13px; color: rgb(var(--e)); flex: none; background: rgba(var(--e),.14); border-radius: 8px; padding: 2px 8px; }
+.mini { height: 4px; background: var(--line); border-radius: 9px; overflow: hidden; margin-top: 5px; }
+.mini i { display: block; height: 100%; background: rgb(var(--e)); border-radius: 9px; }
+.icons { display: flex; gap: 4px; flex-wrap: wrap; }
+.icons button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-size: 18px; padding: 0; }
+.icons button[aria-pressed="true"] { border-color: rgb(var(--e)); background: rgba(var(--e),.18); }
+.tipo { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 14px; }
+.tipo label { display: flex; align-items: center; gap: 6px; }
+.tipo input[type=radio] { accent-color: rgb(var(--e)); }
+.tipo input[type=number], .tipo input[type=text] { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 76px; }
+.insight { margin: 0; padding: 12px 14px; background: rgba(var(--e),.08); border: 1px solid rgba(var(--e),.25); border-radius: 12px; font-size: 14px; line-height: 1.55; }
+.insight b { color: rgb(var(--e)); }
+.heat-wrap { overflow-x: auto; display: flex; flex-direction: column; gap: 6px; }
+.heat { display: block; flex: none; }
+.heat text { font-family: var(--font-num); font-size: 9px; fill: var(--muted); }
+.mood { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.mood button { font-size: 22px; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); filter: grayscale(1); opacity: .55; transition: all .15s; padding: 0; }
+.mood button:hover { opacity: .9; }
+.mood button[aria-pressed="true"] { filter: none; opacity: 1; border-color: rgb(var(--e)); background: rgba(var(--e),.15); transform: scale(1.08); }
+.c-datos { grid-column: span 12; }
+.datos-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.widget-box { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 14px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.modal { position: fixed; inset: 0; z-index: 60; background: rgba(5,7,10,.78); backdrop-filter: blur(6px); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.modal-box { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px; width: min(560px, 100%); max-height: 88vh; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+.modal-box h2 { font-family: var(--font-display); font-size: 26px; margin: 0; }
+.plantillas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.plantillas button { text-align: left; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 14px; }
+.plantillas button[aria-pressed="true"] { border-color: rgb(var(--e)); background: rgba(var(--e),.15); }
+.plantillas button span:first-child { font-size: 20px; }
+#confeti { position: fixed; inset: 0; pointer-events: none; z-index: 70; width: 100%; height: 100%; }
+.day[data-l="s"] { background: rgba(120,170,255,.28); color: var(--fg); }
+
+/* Movil: una seccion por pestaña + menu abajo */
+.tabbar { display: none; }
+@media (max-width: 700px) {
+  body { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
+  .grid > .card { grid-column: span 12; display: none; }
+  .grid[data-tab="hoy"] [data-t="hoy"], .grid[data-tab="cal"] [data-t="cal"], .grid[data-tab="prog"] [data-t="prog"],
+  .grid[data-tab="logros"] [data-t="logros"], .grid[data-tab="notas"] [data-t="notas"] { display: flex; }
+  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: rgba(20,25,34,.94); backdrop-filter: blur(12px); border-top: 1px solid var(--line);
+    padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+  .tabbar button { flex: 1; background: none; border: 0; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; padding: 6px 0; }
+  .tabbar button svg { width: 22px; height: 22px; }
+  .tabbar button[aria-current="page"] { color: rgb(var(--e)); }
+  .toasts { top: auto; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  .brand h1 { font-size: 26px; }
+  .pet { width: 170px; height: 190px; }
+}
+@media (prefers-reduced-motion: reduce) { *, .pet .cuerpo { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><h1>Racha<i>.</i></h1><span id="fecha"></span></div>
+    <div class="pills">
+    <div class="pill shield" title="Escudos: si un día fallas, un escudo salva tu racha. Ganas uno cada 7 días de racha (máximo 2).">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#8db8ff" d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg>
+      <b id="escudos">0</b><small>escudos</small>
+    </div>
+    <div class="pill" title="Días seguidos cumpliendo todos tus objetivos">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path style="fill: rgb(var(--e))" d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.4 2.2-3.2C17.6 10.6 19 13 19 15.5 19 19.1 15.9 22 12 22s-7-2.9-7-6.5C5 10.5 9.5 8 12 2z"/></svg>
+      <b id="racha">0</b><small>días</small>
+    </div>
+    </div>
+  </header>
+
+  <div class="demo" id="demo">
+    <span>Estás viendo datos de ejemplo para que veas cómo queda la app.</span>
+    <button class="btn" id="reset">Empezar de cero</button>
+  </div>
+
+  <main class="grid" id="grid" data-tab="hoy">
+    <!-- Mascota -->
+    <section class="card c-pet" data-t="hoy" aria-labelledby="petName">
+      <svg class="pet" id="pet" viewBox="0 0 120 140" role="img" aria-label="Tu mascota de racha"></svg>
+      <p class="pet-name" id="petName">Chispa</p>
+      <div class="pet-streak" id="petStreak">0</div>
+      <p class="pet-sub" id="petSub">días de racha</p>
+      <div class="next"><div class="head"><span id="nextTxt"></span><b class="acc" id="nextPct"></b></div><div class="bar"><i id="nextBar" style="width:0"></i></div></div>
+    </section>
+
+    <!-- Objetivos -->
+    <section class="card c-hoy" data-t="hoy" aria-labelledby="t-hoy">
+      <div class="head"><h2 id="t-hoy">Objetivos</h2><button class="btn plain" id="volverHoy" hidden>Volver a hoy</button></div>
+      <div class="today-top">
+        <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="42" fill="none" stroke="#242c3a" stroke-width="10"/>
+          <circle id="arc" cx="50" cy="50" r="42" fill="none" style="stroke: rgb(var(--e)); transition: stroke-dashoffset .5s" stroke-width="10" stroke-linecap="round" transform="rotate(-90 50 50)" stroke-dasharray="264" stroke-dashoffset="264"/>
+          <text id="pct" x="50" y="57" text-anchor="middle" font-size="21">0%</text>
+        </svg>
+        <div><strong id="diaSel">Hoy</strong><span id="resumen"></span></div>
+      </div>
+      <ul class="habits" id="habits"></ul>
+      <div class="editor" id="editor" hidden>
+        <div class="field"><label class="label" for="edNombre">Nombre del objetivo</label><input type="text" id="edNombre" maxlength="40" placeholder="Ej.: Leer 20 minutos"></div>
+        <div class="field"><span class="label">Icono</span><div class="icons" id="edIconos"></div></div>
+        <div class="field"><span class="label">Tipo</span>
+          <div class="tipo"><label><input type="radio" name="edTipo" id="edTipoSi" checked> Hecho o no hecho</label><label><input type="radio" name="edTipo" id="edTipoCant"> Cantidad:</label><label for="edMeta" hidden>Meta</label><input type="number" id="edMeta" min="1" max="999" value="8"><label for="edUnidad" hidden>Unidad</label><input type="text" id="edUnidad" value="vasos" maxlength="12"></div>
+        </div>
+        <div class="field"><span class="label">¿Qué días?</span>
+          <div class="days" id="edDias"></div>
+          <div class="presets"><button type="button" data-p="0123456">Todos</button><button type="button" data-p="01234">Lunes a viernes</button><button type="button" data-p="56">Fin de semana</button><button type="button" data-p="024">L · X · V</button></div>
+        </div>
+        <div class="check"><input type="checkbox" id="edAviso"><label for="edAviso">Avisarme si a las</label><label for="edHora" hidden>Hora del aviso</label><input type="time" id="edHora" value="20:00" style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 8px"><span>aún no lo he hecho</span></div>
+        <div class="row-btns"><button class="btn" id="edGuardar">Guardar</button><button class="btn plain" id="edCancelar">Cancelar</button><button class="del-h" id="edBorrar" hidden>Eliminar objetivo</button></div>
+      </div>
+      <button class="btn ghost" id="nuevo">+ Nuevo objetivo</button>
+    </section>
+
+    <!-- Calendario -->
+    <section class="card c-cal" data-t="cal" aria-labelledby="t-cal">
+      <div class="head"><h2 id="t-cal">Calendario</h2>
+        <div class="nav"><button id="prev" aria-label="Mes anterior">‹</button><span class="month" id="mes"></span><button id="next" aria-label="Mes siguiente">›</button></div>
+      </div>
+      <div class="cal" id="cal"></div>
+      <div class="legend">0% <i style="background:var(--bg);border:1px solid var(--line)"></i><i style="background:rgba(var(--e),.15)"></i><i style="background:rgba(var(--e),.33)"></i><i style="background:rgba(var(--e),.58)"></i><i style="background:rgb(var(--e))"></i> 100% &nbsp;·&nbsp; <i style="background:repeating-linear-gradient(135deg,var(--bg) 0 3px,var(--panel-2) 3px 6px)"></i> descanso</div>
+      <p class="hint">Toca un día para ver o cambiar lo que hiciste.</p>
+    </section>
+
+    <!-- Progreso -->
+    <section class="card c-prog" data-t="prog" aria-labelledby="t-prog">
+      <div class="head"><h2 id="t-prog">Progreso</h2>
+        <div class="seg" role="group" aria-label="Periodo"><button data-p="semana" aria-pressed="true">Semana</button><button data-p="mes" aria-pressed="false">Mes</button><button data-p="año" aria-pressed="false">Año</button></div>
+      </div>
+      <p class="insight" id="insight"></p>
+      <div class="stats">
+        <div class="stat"><b id="sMedia">0%</b><span>cumplido</span></div>
+        <div class="stat"><b id="sVs">–</b><span id="sVsTxt">vs semana pasada</span></div>
+        <div class="stat"><b id="sPerf">0</b><span>días perfectos</span></div>
+        <div class="stat"><b id="sMejor">0</b><span>mejor racha</span></div>
+      </div>
+      <svg class="chart" id="chart" viewBox="0 0 420 190" role="img" aria-label="Gráfico de progreso"></svg>
+      <div class="heat-wrap" id="heatWrap" hidden><span class="label">Todo el año, día a día</span><svg class="heat" id="heat" role="img" aria-label="Mapa del año"></svg></div>
+      <div class="per"><span class="label">Por objetivo</span><div class="per" id="per"></div></div>
+    </section>
+
+    <!-- Logros -->
+    <section class="card c-logros" data-t="logros" aria-labelledby="t-logros">
+      <div class="head"><h2 id="t-logros">Logros</h2><span class="label" id="mCount"></span></div>
+      <span class="label">Evolución de tu mascota</span>
+      <div class="evol" id="evol"></div>
+      <span class="label">Medallas</span>
+      <div class="medals" id="medals"></div>
+    </section>
+
+    <!-- Notas -->
+    <section class="card c-notas" data-t="notas" aria-labelledby="t-notas">
+      <div class="head"><h2 id="t-notas">Notas de hoy</h2><span class="saved" id="guardado"></span></div>
+      <div class="mood" id="mood" role="group" aria-label="¿Cómo te has sentido?"></div>
+      <label for="nota" hidden>Nota del día</label>
+      <textarea id="nota" placeholder="¿Cómo ha ido el día? ¿Qué has aprendido?"></textarea>
+    </section>
+
+    <!-- Recordatorios -->
+    <section class="card c-rec" data-t="notas" aria-labelledby="t-rec">
+      <div class="head"><h2 id="t-rec">Recordatorios diarios</h2></div>
+      <ul class="rems" id="rems"></ul>
+      <form class="add" id="addRem"><label for="remHora" hidden>Hora</label><input type="time" id="remHora" value="18:00"><label for="remTexto" hidden>Recordatorio</label><input id="remTexto" placeholder="Ej.: llamar al tío" maxlength="60"><button class="btn ghost">Añadir</button></form>
+      <p class="hint">Te avisa con un mensaje a esa hora mientras tengas la app abierta.</p>
+    </section>
+
+    <!-- Datos -->
+    <section class="card c-datos" data-t="notas" aria-labelledby="t-datos">
+      <div class="head"><h2 id="t-datos">App y datos</h2></div>
+      <div class="datos-row" id="appRow" hidden>
+        <p class="hint" id="appOk" hidden>Estás usando Racha como app instalada.</p>
+        <button class="btn" id="instalar" hidden>Instalar la app</button>
+        <p class="hint" id="iosAyuda" hidden>Para instalarla en iPhone: pulsa <b>Compartir</b> (el cuadrado con la flecha) y después <b>Añadir a pantalla de inicio</b>.</p>
+        <button class="btn ghost" id="notifBtn" hidden>Activar notificaciones</button>
+        <p class="hint" id="notifTxt"></p>
+      </div>
+      <div class="widget-box">
+        <span class="label">Widget del iPhone</span>
+        <p class="hint">Pon la llamita con tus días en la pantalla de inicio. 1) Instala <b>Scriptable</b> (gratis) desde la App Store. 2) Pulsa <b>Copiar código del widget</b>, crea un script nuevo en Scriptable, pégalo y llámalo <b>Racha</b>. 3) Mantén pulsada la pantalla de inicio, pulsa <b>+</b>, elige Scriptable, añade el widget, tócalo y elige el script <b>Racha</b>. 4) Pulsa <b>Actualizar widget</b>.</p>
+        <div class="datos-row"><button class="btn" id="wActualizar">Actualizar widget</button><button class="btn ghost" id="wCopiar">Copiar código del widget</button></div>
+        <div class="check"><input type="checkbox" id="wAuto"><label for="wAuto">Actualizar el widget solo cuando complete el día</label></div>
+        <div class="check"><input type="checkbox" id="wBadge"><label for="wBadge">Mostrar los días de racha en el icono de la app</label></div>
+        <p class="hint" id="wBadgeTxt"></p>
+      </div>
+      <p class="hint">Se guardan en este navegador. Copia una copia de seguridad para no perderlos o para pasarlos a otro móvil u ordenador.</p>
+      <div class="datos-row"><button class="btn ghost" id="copiar">Copiar copia de seguridad</button><button class="btn plain" id="restaurarBtn">Restaurar una copia</button></div>
+      <div class="field" id="restaurar" hidden><label class="label" for="restTexto">Pega aquí tu copia</label><textarea id="restTexto" style="min-height:90px"></textarea><div class="row-btns"><button class="btn" id="restOk">Restaurar</button></div></div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabbar" id="tabbar" aria-label="Secciones">
+  <button data-tab="hoy" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3c1 3-1.5 4.5-1.5 7 0 1.3.9 2.3 2.1 2.3 1.5 0 2.2-1.3 2-3C16.5 10.4 18 12.7 18 15c0 3.3-2.7 6-6 6s-6-2.7-6-6c0-4.5 4-6.8 6-12z"/></svg>Hoy</button>
+  <button data-tab="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
+  <button data-tab="prog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V12M12 20V5M19 20v-9"/></svg>Progreso</button>
+  <button data-tab="logros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/></svg>Logros</button>
+  <button data-tab="notas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg>Notas</button>
+</nav>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<div class="modal" id="bienvenida" hidden role="dialog" aria-modal="true" aria-labelledby="t-bien">
+  <div class="modal-box">
+    <h2 id="t-bien">¿Qué quieres mejorar?</h2>
+    <p class="hint" style="font-size:14px">Elige tus objetivos para empezar. Después puedes cambiarles el nombre, los días y los avisos.</p>
+    <div class="plantillas" id="plantillas"></div>
+    <div class="row-btns"><button class="btn" id="bienOk">Empezar mi racha</button><button class="btn plain" id="bienNo">Cancelar</button></div>
+  </div>
+</div>
+<canvas id="confeti" hidden></canvas>
+
+<script>
+(function () {
+  // ---------- Utilidades de fecha ----------
+  const pad = n => String(n).padStart(2, "0");
+  const key = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const parse = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const dow = d => (d.getDay() + 6) % 7;                // 0 = lunes
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const DIAS = ["L", "M", "X", "J", "V", "S", "D"];
+  const DIAS_LARGOS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+  let hoy, HOY;
+  const fijarHoy = () => { hoy = new Date(); hoy.setHours(0, 0, 0, 0); HOY = key(hoy); };
+  fijarHoy();
+
+  // ---------- Mascota y colores por racha ----------
+  const ETAPAS = [
+    { d: 0, n: "Chispa", c: "243,169,60" },
+    { d: 3, n: "Llamita", c: "243,169,60" },
+    { d: 7, n: "Llama", c: "255,96,72" },
+    { d: 30, n: "Hoguera", c: "64,190,255" },
+    { d: 100, n: "Fénix", c: "178,120,255" },
+    { d: 365, n: "Sol", c: "255,214,92" }
+  ];
+  const etapaDe = n => ETAPAS.reduce((a, s, i) => (n >= s.d ? i : a), 0);
+
+  function mascotaSVG(i, c, uidp) {
+    const s = [0.58, 0.72, 0.84, 0.94, 1, 1][i];
+    const g = "g" + uidp, a = "a" + uidp;
+    let out = `<defs>
+      <linearGradient id="${g}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="rgb(${c})"/><stop offset=".75" stop-color="rgb(${c})" stop-opacity=".9"/><stop offset="1" stop-color="#fff3d6"/></linearGradient>
+      <radialGradient id="${a}"><stop offset="0" stop-color="rgb(${c})" stop-opacity=".45"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient></defs>`;
+    out += `<circle cx="60" cy="88" r="${30 + i * 8}" fill="url(#${a})"/>`;
+    if (i >= 5) for (let r = 0; r < 12; r++) { const ang = r * 30 * Math.PI / 180; out += `<line x1="${60 + Math.cos(ang) * 46}" y1="${84 + Math.sin(ang) * 46}" x2="${60 + Math.cos(ang) * 56}" y2="${84 + Math.sin(ang) * 56}" stroke="rgb(${c})" stroke-width="3" stroke-linecap="round" opacity=".7"/>`; }
+    out += `<g transform="translate(60 132) scale(${s}) translate(-60 -132)"><g class="cuerpo">`;
+    if (i >= 3) out += `<path d="M32 92 C12 88 4 66 12 52 C18 66 26 72 38 74 Z" fill="rgb(${c})" opacity=".75"/><path d="M88 92 C108 88 116 66 108 52 C102 66 94 72 82 74 Z" fill="rgb(${c})" opacity=".75"/>`;
+    out += `<path d="M60 10 C64 30 88 44 92 74 C96 106 80 132 60 132 C40 132 24 106 28 78 C31 58 42 52 46 36 C50 46 52 50 56 50 C54 36 56 22 60 10 Z" fill="url(#${g})"/>`;
+    out += `<path d="M60 62 C66 74 76 84 76 102 C76 118 68 126 60 126 C52 126 44 118 44 104 C44 90 54 82 60 62 Z" fill="#fff3d6" opacity=".35"/>`;
+    if (i === 0) out += `<path d="M46 94 q5 4 10 0 M64 94 q5 4 10 0" stroke="#2a1606" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    else out += `<ellipse cx="51" cy="93" rx="6" ry="7.5" fill="#fff"/><ellipse cx="69" cy="93" rx="6" ry="7.5" fill="#fff"/><circle cx="52.5" cy="94.5" r="3.6" fill="#2a1606"/><circle cx="70.5" cy="94.5" r="3.6" fill="#2a1606"/><circle cx="53.6" cy="92.8" r="1.2" fill="#fff"/><circle cx="71.6" cy="92.8" r="1.2" fill="#fff"/>`;
+    out += i === 0 ? `<path d="M56 106 q4 2 8 0" stroke="#2a1606" stroke-width="2.5" fill="none" stroke-linecap="round"/>` : `<path d="M53 105 q7 ${4 + i} 14 0" stroke="#2a1606" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    if (i >= 2) out += `<ellipse cx="43" cy="103" rx="5" ry="3" fill="#ff7b9c" opacity=".55"/><ellipse cx="77" cy="103" rx="5" ry="3" fill="#ff7b9c" opacity=".55"/><path d="M30 104 l-9 -7 M90 104 l9 -7" stroke="rgb(${c})" stroke-width="5" stroke-linecap="round"/>`;
+    if (i >= 4) out += `<path d="M44 34 L48 18 L54 28 L60 12 L66 28 L72 18 L76 34 Z" fill="#ffd65c" stroke="#b8860b" stroke-width="1.5" stroke-linejoin="round"/>`;
+    out += `</g></g>`;
+    if (i === 0) out += `<text x="84" y="40" font-size="14" fill="${'rgb(' + c + ')'}" font-family="Inter, sans-serif" font-weight="700" opacity=".8">z</text><text x="94" y="28" font-size="10" fill="${'rgb(' + c + ')'}" font-family="Inter, sans-serif" font-weight="700" opacity=".6">z</text>`;
+    return out;
+  }
+
+  // ---------- Medallas ----------
+  const MEDALLAS = [
+    { id: "p1", n: "Primer día perfecto", t: "Completa todo un día", k: "perf", g: 1, s: "1" },
+    { id: "r3", n: "Encendido", t: "3 días de racha", k: "best", g: 3, s: "3" },
+    { id: "r7", n: "Una semana", t: "7 días de racha", k: "best", g: 7, s: "7" },
+    { id: "r14", n: "Imparable", t: "14 días de racha", k: "best", g: 14, s: "14" },
+    { id: "r30", n: "Un mes", t: "30 días de racha", k: "best", g: 30, s: "30" },
+    { id: "r100", n: "Centenario", t: "100 días de racha", k: "best", g: 100, s: "100" },
+    { id: "r365", n: "Leyenda", t: "365 días de racha", k: "best", g: 365, s: "365" },
+    { id: "p10", n: "Constante", t: "10 días perfectos", k: "perf", g: 10, s: "×10" },
+    { id: "p50", n: "Máquina", t: "50 días perfectos", k: "perf", g: 50, s: "×50" },
+    { id: "n7", n: "Diario", t: "Escribe 7 notas", k: "notas", g: 7, s: "✎" },
+    { id: "o5", n: "Ambicioso", t: "Ten 5 objetivos", k: "obj", g: 5, s: "★" }
+  ];
+  const colorMedalla = m => m.k === "best" ? ETAPAS[etapaDe(m.g)].c : m.k === "perf" ? "94,224,160" : "120,170,255";
+  function medallaSVG(m) {
+    const c = colorMedalla(m), fs = m.s.length > 2 ? 12 : 16;
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 2h8l-4 14h-8zM34 2h-8l4 14h8z" fill="rgb(${c})" opacity=".55"/><circle cx="24" cy="29" r="16" fill="rgb(${c})"/><circle cx="24" cy="29" r="12" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.5"/><text x="24" y="${29 + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="JetBrains Mono, monospace" fill="#140d03">${m.s}</text></svg>`;
+  }
+
+  // ---------- Datos ----------
+  const KEY = "racha-v2";
+  function ejemplo() {
+    const inicio = key(addDays(hoy, -150));
+    const habits = [
+      { id: uid(), icon: "🏋️", name: "Entreno", days: [0, 2, 4], aviso: "19:00", created: inicio, meta: null, unidad: "" },
+      { id: uid(), icon: "🚗", name: "Autoescuela + tests", days: [0, 1, 2, 3, 4], aviso: null, created: inicio, meta: null, unidad: "" },
+      { id: uid(), icon: "🪆", name: "Ruso + Duolingo", days: [0, 1, 2, 3, 4, 5, 6], aviso: "21:30", created: inicio, meta: null, unidad: "" },
+      { id: uid(), icon: "💬", name: "Inglés", days: [0, 1, 2, 3, 4, 5, 6], aviso: null, created: inicio, meta: null, unidad: "" },
+      { id: uid(), icon: "💧", name: "Beber agua", days: [0, 1, 2, 3, 4, 5, 6], aviso: null, created: inicio, meta: 8, unidad: "vasos" }
+    ];
+    const log = {};
+    for (let i = 150; i >= 1; i--) {
+      const d = addDays(hoy, -i), k = key(d);
+      const sch = habits.filter(h => h.days.includes(dow(d)));
+      const p = i <= 12 ? 1 : 0.45 + 0.4 * (1 - i / 150);
+      const done = sch.filter(() => Math.random() < p).map(h => h.id);
+      if (i === 13) done.pop();
+      if (done.length) log[k] = done;
+    }
+    const notes = {};
+    notes[key(addDays(hoy, -1))] = "Buen día. Entreno de pierna y 20 preguntas del test.";
+    notes[key(addDays(hoy, -3))] = "Me ha costado empezar, pero lo he hecho todo.";
+    const reminders = [
+      { id: uid(), time: "08:00", text: "Repasar el test de la autoescuela", doneDay: null },
+      { id: uid(), time: "19:30", text: "Ir al gimnasio", doneDay: null }
+    ];
+    const animo = {};
+    for (let i = 40; i >= 1; i--) animo[key(addDays(hoy, -i))] = Math.min(5, Math.max(1, Math.round(2.5 + Math.random() * 2.5 - (i > 20 ? 0.6 : 0))));
+    const cnt = {}; cnt[HOY] = {}; cnt[HOY][habits[4].id] = 3;
+    return { habits, log, notes, reminders, avisados: {}, medals: null, demo: true, cnt, animo, escudos: 1, usados: {}, ganados: {}, revisado: HOY };
+  }
+  function normalizar(s) {
+    s.habits.forEach(h => { if (h.icon == null) h.icon = "✅"; if (h.meta === undefined) h.meta = null; if (h.unidad == null) h.unidad = ""; if (!h.days) h.days = [0, 1, 2, 3, 4, 5, 6]; if (!h.created) h.created = HOY; });
+    ["log", "notes", "avisados", "cnt", "animo", "usados", "ganados"].forEach(p => { if (!s[p] || typeof s[p] !== "object") s[p] = {}; });
+    if (!Array.isArray(s.reminders)) s.reminders = [];
+    if (typeof s.escudos !== "number") s.escudos = 0;
+    if (s.medals === undefined) s.medals = null;
+    return s;
+  }
+  const ICONOS = ["✅", "🏋️", "🏃", "🚴", "📚", "💧", "🧘", "🛏️", "🥗", "💬", "🪆", "🌍", "🚗", "💻", "🎸", "✍️", "📵", "☀️", "💊", "🧹"];
+  const PLANTILLAS = [
+    { icon: "🏋️", name: "Entreno", days: [0, 2, 4] },
+    { icon: "🚗", name: "Autoescuela + tests", days: [0, 1, 2, 3, 4] },
+    { icon: "🪆", name: "Ruso + Duolingo" },
+    { icon: "💬", name: "Inglés" },
+    { icon: "💧", name: "Beber agua", meta: 8, unidad: "vasos" },
+    { icon: "📚", name: "Leer", meta: 20, unidad: "min" },
+    { icon: "🏃", name: "Caminar", meta: 30, unidad: "min" },
+    { icon: "🧘", name: "Meditar" },
+    { icon: "🛏️", name: "Dormir 8 horas" },
+    { icon: "🥗", name: "Comer sano" },
+    { icon: "📵", name: "Menos de 2 h de móvil" },
+    { icon: "💻", name: "Estudiar Stucom", days: [0, 1, 2, 3, 4] }
+  ];
+  const paso = h => (h.meta > 20 ? 5 : 1);
+  function cargar() {
+    try { const v2 = JSON.parse(localStorage.getItem(KEY)); if (v2 && v2.habits && !(v2.demo && !v2.animo)) return v2; } catch (e) {}
+    try {
+      const v1 = JSON.parse(localStorage.getItem("racha-v1"));
+      if (v1 && v1.habits && !v1.demo) {
+        const primero = Object.keys(v1.log || {}).sort()[0] || HOY;
+        return {
+          habits: v1.habits.map(h => ({ id: h.id, name: h.name, days: [0, 1, 2, 3, 4, 5, 6], aviso: null, created: primero })),
+          log: v1.log || {}, notes: v1.notes || {},
+          reminders: (v1.reminders || []).map(r => ({ id: r.id, time: r.time, text: r.text, doneDay: null })),
+          avisados: {}, medals: null, demo: false
+        };
+      }
+    } catch (e) {}
+    return ejemplo();
+  }
+  let S = normalizar(cargar());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+  // ---------- Calculos ----------
+  let memo = {};
+  const programados = k => { const d = parse(k); return S.habits.filter(h => h.days.includes(dow(d)) && k >= h.created); };
+  function pct(k) {
+    if (k in memo) return memo[k];
+    let r = null;
+    if (parse(k) <= hoy) {
+      const sch = programados(k);
+      if (sch.length) { const done = S.log[k] || []; r = sch.filter(h => done.includes(h.id)).length / sch.length; }
+    }
+    return (memo[k] = r);
+  }
+  const primerDia = () => S.habits.reduce((m, h) => (h.created < m ? h.created : m), HOY);
+  // Racha que termina el dia "d" (hacia atras). Dias de descanso y dias salvados por escudo no la rompen.
+  function rachaHasta(d) {
+    const inicio = primerDia(); let n = 0;
+    for (let i = 0; i < 4000; i++) {
+      const k = key(d); if (k < inicio) break;
+      const p = pct(k);
+      if (p === null || S.usados[k]) { d = addDays(d, -1); continue; }
+      if (p >= 1) { n++; d = addDays(d, -1); } else break;
+    }
+    return n;
+  }
+  function calc() {
+    const inicio = primerDia();
+    const actual = rachaHasta(pct(HOY) !== null && pct(HOY) < 1 ? addDays(hoy, -1) : new Date(hoy));
+    let mejor = 0, run = 0, perf = 0;
+    for (let x = parse(inicio); x <= hoy; x = addDays(x, 1)) {
+      const p = pct(key(x));
+      if (p === null || S.usados[key(x)]) continue;
+      if (p >= 1) { run++; perf++; mejor = Math.max(mejor, run); } else run = 0;
+    }
+    return { actual, mejor, perf, notas: Object.keys(S.notes).length, obj: S.habits.length };
+  }
+  let C = calc();
+
+  // ---------- Avisos ----------
+  const ICONO = `<svg class="ico" viewBox="0 0 24 24"><path style="fill: rgb(var(--e))" d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.4 2.2-3.2C17.6 10.6 19 13 19 15.5 19 19.1 15.9 22 12 22s-7-2.9-7-6.5C5 10.5 9.5 8 12 2z"/></svg>`;
+  function toast(titulo, texto, icono, accion) {
+    const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status");
+    t.innerHTML = (icono || ICONO) + `<div><p><b>${esc(titulo)}</b>${esc(texto)}</p><div class="acts"></div></div>`;
+    const acts = t.querySelector(".acts");
+    if (accion) { const b = document.createElement("button"); b.className = "btn"; b.textContent = accion.t; b.onclick = () => { accion.f(); t.remove(); }; acts.appendChild(b); }
+    const x = document.createElement("button"); x.className = "btn plain"; x.textContent = "Cerrar"; x.onclick = () => t.remove(); acts.appendChild(x);
+    $("toasts").prepend(t);
+    if (document.hidden) notificar(titulo, texto);
+    setTimeout(() => t.remove(), accion ? 60000 : 7000);
+  }
+  function revisarAvisos() {
+    const ahora = new Date(); if (key(ahora) !== HOY) { fijarHoy(); sel = HOY; memo = {}; aplicarEscudos(); todo(); }
+    const hhmm = pad(ahora.getHours()) + ":" + pad(ahora.getMinutes());
+    for (const k in S.avisados) if (!k.startsWith(HOY)) delete S.avisados[k];
+    programados(HOY).forEach(h => {
+      const id = HOY + h.id;
+      if (h.aviso && h.aviso <= hhmm && !(S.log[HOY] || []).includes(h.id) && !S.avisados[id]) {
+        S.avisados[id] = 1; save();
+        toast("Te has pasado de hora", `Son más de las ${h.aviso} y aún no has hecho «${h.name}».`, null, { t: "Ya lo he hecho", f: () => marcar(HOY, h.id, true) });
+      }
+    });
+    S.reminders.forEach(r => {
+      const id = HOY + r.id;
+      if (r.time <= hhmm && r.doneDay !== HOY && !S.avisados[id]) {
+        S.avisados[id] = 1; save();
+        toast("Recordatorio · " + r.time, r.text, null, { t: "Hecho", f: () => { r.doneDay = HOY; save(); pintarRecordatorios(); } });
+      }
+    });
+  }
+
+  // ---------- Estado de la vista ----------
+  let sel = HOY, vista = new Date(hoy.getFullYear(), hoy.getMonth(), 1), periodo = "semana", editando = null, edDias = [];
+
+  function marcar(k, id, forzar) {
+    const antes = C, arr = S.log[k] || [];
+    const tiene = arr.includes(id);
+    if (forzar && tiene) return;
+    S.log[k] = tiene ? arr.filter(x => x !== id) : arr.concat(id);
+    if (!S.log[k].length) delete S.log[k];
+    save(); todo();
+    if (k === HOY && !tiene && pct(HOY) >= 1) {
+      toast("¡Día perfecto!", `Has cumplido todo hoy. Llevas ${C.actual} ${C.actual === 1 ? "día" : "días"} de racha.`);
+      confeti();
+      if (S.widgetAuto) setTimeout(() => { location.href = urlWidget(); }, 2600);
+      if (C.actual > 0 && C.actual % 7 === 0 && !S.ganados[HOY] && S.escudos < 2) {
+        S.escudos++; S.ganados[HOY] = 1; save(); pintarCabecera();
+        toast("¡Has ganado un escudo!", "Si algún día fallas, el escudo salvará tu racha automáticamente.", `<svg class="ico" viewBox="0 0 24 24"><path fill="#8db8ff" d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg>`);
+      }
+    }
+    if (etapaDe(C.actual) > etapaDe(antes.actual)) toast("¡Tu mascota ha evolucionado!", `Ahora es ${ETAPAS[etapaDe(C.actual)].n}. Sigue así.`);
+  }
+
+  function sumar(k, h, delta) {
+    const tieneLog = (S.log[k] || []).includes(h.id);
+    const base = tieneLog && !((S.cnt[k] || {})[h.id] >= h.meta) ? h.meta : ((S.cnt[k] || {})[h.id] || 0);
+    const v = Math.max(0, Math.min(h.meta, base + delta));
+    if (!S.cnt[k]) S.cnt[k] = {};
+    if (v) S.cnt[k][h.id] = v; else delete S.cnt[k][h.id];
+    if (!Object.keys(S.cnt[k]).length) delete S.cnt[k];
+    if ((v >= h.meta) !== tieneLog) marcar(k, h.id); else { save(); todo(); }
+  }
+
+  // Al abrir: si ayer (o dias sin abrir la app) fallaste y tienes escudo, se usa solo
+  function aplicarEscudos() {
+    if (S.revisado === HOY) return;
+    const ayer = addDays(hoy, -1);
+    let d = S.revisado ? parse(S.revisado) : ayer;
+    const salvados = [];
+    for (; d <= ayer; d = addDays(d, 1)) {
+      const k = key(d), p = pct(k);
+      if (p !== null && p < 1 && !S.usados[k] && S.escudos > 0 && rachaHasta(addDays(d, -1)) > 0) { S.usados[k] = 1; S.escudos--; salvados.push(k); }
+    }
+    S.revisado = HOY; save();
+    if (salvados.length) toast("Un escudo ha salvado tu racha", `El ${parse(salvados[0]).toLocaleDateString("es-ES", { weekday: "long", day: "numeric" })} no completaste todo, pero tu racha sigue viva.`, `<svg class="ico" viewBox="0 0 24 24"><path fill="#8db8ff" d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg>`);
+  }
+
+  function confeti() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cv = $("confeti"), ctx = cv.getContext("2d");
+    cv.hidden = false; cv.width = innerWidth; cv.height = innerHeight;
+    const cols = ["rgb(" + getComputedStyle(document.documentElement).getPropertyValue("--e").trim() + ")", "#fff3d6", "#ffd65c", "#ff7b9c", "#8db8ff"];
+    const ps = Array.from({ length: 140 }, () => ({ x: innerWidth / 2 + (Math.random() - .5) * 120, y: innerHeight * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4, r: Math.random() * 6 + 3, c: cols[Math.floor(Math.random() * cols.length)], a: Math.random() * 6 }));
+    const t0 = performance.now();
+    (function frame(t) {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ps.forEach(p => { p.vy += .35; p.x += p.vx; p.y += p.vy; p.a += .2; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore(); });
+      if (t - t0 < 2200) requestAnimationFrame(frame); else { ctx.clearRect(0, 0, cv.width, cv.height); cv.hidden = true; }
+    })(t0);
+  }
+
+  // ---------- Pintar ----------
+  function pintarTema() {
+    const e = ETAPAS[etapaDe(C.actual)];
+    document.documentElement.style.setProperty("--e", e.c);
+  }
+  function pintarCabecera() {
+    $("fecha").textContent = cap(hoy.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }));
+    $("racha").textContent = C.actual;
+    $("escudos").textContent = S.escudos;
+    $("demo").hidden = !S.demo;
+    ponerInsignia();
+  }
+  function pintarMascota() {
+    const i = etapaDe(C.actual), e = ETAPAS[i], sig = ETAPAS[i + 1];
+    $("pet").innerHTML = mascotaSVG(i, e.c, "main");
+    $("petName").textContent = e.n;
+    $("petStreak").textContent = C.actual;
+    $("petSub").textContent = C.actual === 1 ? "día de racha" : "días de racha";
+    if (sig) {
+      const p = Math.min(1, (C.actual - e.d) / (sig.d - e.d));
+      $("nextTxt").textContent = `Faltan ${sig.d - C.actual} días para ${sig.n}`;
+      $("nextPct").textContent = Math.round(p * 100) + "%";
+      $("nextBar").style.width = p * 100 + "%";
+    } else { $("nextTxt").textContent = "Has llegado a la última evolución"; $("nextPct").textContent = "100%"; $("nextBar").style.width = "100%"; }
+  }
+  function resumenDias(days) {
+    if (days.length === 7) return "Todos los días";
+    if (days.join() === "0,1,2,3,4") return "Lunes a viernes";
+    if (days.join() === "5,6") return "Fin de semana";
+    return days.map(d => DIAS[d]).join(" · ");
+  }
+  function pintarObjetivos() {
+    const d = parse(sel), p = pct(sel), done = S.log[sel] || [], sch = programados(sel);
+    $("diaSel").textContent = sel === HOY ? "Hoy" : cap(d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "short" }));
+    $("volverHoy").hidden = sel === HOY;
+    const n = sch.filter(h => done.includes(h.id)).length;
+    $("resumen").textContent = !S.habits.length ? "Crea tu primer objetivo" : !sch.length ? "Día de descanso" : `${n} de ${sch.length} hechos` + (p >= 1 ? " · día perfecto" : "");
+    $("pct").textContent = p === null ? "–" : Math.round(p * 100) + "%";
+    $("arc").setAttribute("stroke-dashoffset", 264 * (1 - (p || 0)));
+    const ul = $("habits"); ul.innerHTML = "";
+    if (S.habits.length && !sch.length) ul.innerHTML = `<li class="rest">Hoy no tienes objetivos programados. Descansa.</li>`;
+    sch.forEach(h => {
+      const ok = done.includes(h.id), li = document.createElement("li");
+      li.className = "habit" + (ok ? " done" : "");
+      const n = h.meta ? (ok ? h.meta : ((S.cnt[sel] || {})[h.id] || 0)) : 0;
+      li.innerHTML = `<button class="tick" aria-pressed="${ok}" aria-label="${esc(h.name)}${h.meta ? ", " + n + " de " + h.meta + " " + esc(h.unidad) + ". Toca para sumar " + paso(h) : ""}"><span class="dot"></span><span class="ic" aria-hidden="true">${esc(h.icon || "")}</span><span class="txt"><span class="name">${esc(h.name)}</span><span class="meta">${h.meta ? n + " de " + h.meta + " " + esc(h.unidad) + " · " : ""}${resumenDias(h.days)}${h.aviso ? " · aviso " + h.aviso : ""}</span>${h.meta ? `<span class="mini"><i style="width:${n / h.meta * 100}%"></i></span>` : ""}</span>${h.meta && !ok ? `<span class="cnt">+${paso(h)}</span>` : ""}</button>
+        ${h.meta && n > 0 ? `<button class="icon-btn menos" aria-label="Restar ${paso(h)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 12h12"/></svg></button>` : ""}
+        <button class="icon-btn editar" aria-label="Editar ${esc(h.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button>`;
+      li.querySelector(".tick").onclick = () => h.meta ? sumar(sel, h, ok ? -paso(h) : paso(h)) : marcar(sel, h.id);
+      if (li.querySelector(".menos")) li.querySelector(".menos").onclick = () => sumar(sel, h, -paso(h));
+      li.querySelector(".editar").onclick = () => abrirEditor(h);
+      ul.appendChild(li);
+    });
+    const otros = S.habits.filter(h => !sch.includes(h));
+    if (otros.length) {
+      const li = document.createElement("li"); li.className = "hint";
+      li.textContent = "Otros días: " + otros.map(h => h.name).join(", ");
+      li.style.cursor = "pointer"; li.title = "Toca para editar";
+      li.onclick = () => abrirEditor(otros[0]);
+      ul.appendChild(li);
+    }
+  }
+  function abrirEditor(h) {
+    editando = h || null;
+    edDias = h ? h.days.slice() : [0, 1, 2, 3, 4, 5, 6];
+    $("edNombre").value = h ? h.name : "";
+    $("edAviso").checked = !!(h && h.aviso);
+    $("edHora").value = (h && h.aviso) || "20:00";
+    $("edBorrar").hidden = !h;
+    edIcono = h ? h.icon : "✅";
+    $("edTipoCant").checked = !!(h && h.meta); $("edTipoSi").checked = !(h && h.meta);
+    $("edMeta").value = (h && h.meta) || 8; $("edUnidad").value = (h && h.meta) ? h.unidad : "vasos";
+    pintarIconos();
+    pintarDiasEditor();
+    $("editor").hidden = false; $("nuevo").hidden = true;
+    $("edNombre").focus();
+  }
+  let edIcono = "✅";
+  function pintarIconos() {
+    const c = $("edIconos"); c.innerHTML = "";
+    ICONOS.forEach(ic => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = ic;
+      b.setAttribute("aria-pressed", ic === edIcono); b.setAttribute("aria-label", "Icono " + ic);
+      b.onclick = () => { edIcono = ic; pintarIconos(); };
+      c.appendChild(b);
+    });
+  }
+  function cerrarEditor() { $("editor").hidden = true; $("nuevo").hidden = false; editando = null; }
+  function pintarDiasEditor() {
+    const c = $("edDias"); c.innerHTML = "";
+    DIAS.forEach((l, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = l;
+      b.setAttribute("aria-label", DIAS_LARGOS[i]); b.setAttribute("aria-pressed", edDias.includes(i));
+      b.onclick = () => { edDias = edDias.includes(i) ? edDias.filter(x => x !== i) : edDias.concat(i).sort(); pintarDiasEditor(); };
+      c.appendChild(b);
+    });
+  }
+
+  function pintarCal() {
+    $("mes").textContent = cap(vista.toLocaleDateString("es-ES", { month: "long", year: "numeric" }));
+    const cal = $("cal"); cal.innerHTML = "";
+    DIAS.forEach(w => { const s = document.createElement("div"); s.className = "wd"; s.textContent = w; cal.appendChild(s); });
+    for (let i = 0; i < dow(vista); i++) cal.appendChild(document.createElement("div"));
+    const n = new Date(vista.getFullYear(), vista.getMonth() + 1, 0).getDate();
+    for (let i = 1; i <= n; i++) {
+      const d = new Date(vista.getFullYear(), vista.getMonth(), i), k = key(d), p = pct(k);
+      const b = document.createElement("button");
+      b.className = "day" + (k === HOY ? " today" : "") + (k === sel ? " sel" : "") + (d > hoy ? " future" : "");
+      const descanso = p === null && d <= hoy && S.habits.length && k >= primerDia();
+      b.dataset.l = S.usados[k] ? "s" : descanso ? "d" : p === null || p === 0 ? 0 : p >= 1 ? 4 : p >= .66 ? 3 : p >= .33 ? 2 : 1;
+      b.textContent = i;
+      b.setAttribute("aria-label", d.toLocaleDateString("es-ES", { day: "numeric", month: "long" }) + (S.usados[k] ? ", salvado por un escudo" : "") + (descanso ? ", descanso" : p === null ? "" : ", " + Math.round(p * 100) + "% cumplido"));
+      if (d > hoy) b.disabled = true; else b.onclick = () => { sel = k; todo(); if (window.innerWidth <= 700) irA("hoy"); };
+      cal.appendChild(b);
+    }
+  }
+
+  function rango(tipo, desplaza) {
+    const dias = [], barras = [];
+    if (tipo === "semana") {
+      const lunes = addDays(hoy, -dow(hoy) - 7 * desplaza);
+      for (let i = 0; i < 7; i++) { const k = key(addDays(lunes, i)); dias.push(k); barras.push({ v: pct(k), l: DIAS[i], k }); }
+    } else if (tipo === "mes") {
+      const y = hoy.getFullYear(), m = hoy.getMonth() - desplaza, n = new Date(y, m + 1, 0).getDate();
+      for (let i = 1; i <= n; i++) { const k = key(new Date(y, m, i)); dias.push(k); barras.push({ v: pct(k), l: i === 1 || i % 5 === 0 ? String(i) : "", k }); }
+    } else {
+      const y = hoy.getFullYear() - desplaza;
+      for (let m = 0; m < 12; m++) {
+        const n = new Date(y, m + 1, 0).getDate(); let s = 0, c = 0;
+        for (let i = 1; i <= n; i++) { const k = key(new Date(y, m, i)); dias.push(k); const p = pct(k); if (p !== null) { s += p; c++; } }
+        barras.push({ v: c ? s / c : null, l: "EFMAMJJASOND"[m], k: y + "-" + pad(m + 1) });
+      }
+    }
+    const vals = dias.map(pct).filter(p => p !== null);
+    return { dias, barras, media: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null, perf: vals.filter(p => p >= 1).length };
+  }
+  function pintarProgreso() {
+    const R = rango(periodo, 0), A = rango(periodo, 1);
+    $("sMedia").textContent = R.media === null ? "–" : Math.round(R.media * 100) + "%";
+    const vsTxt = { semana: "vs semana pasada", mes: "vs mes pasado", año: "vs año pasado" }[periodo];
+    $("sVsTxt").textContent = vsTxt;
+    if (R.media !== null && A.media !== null) {
+      const dif = Math.round((R.media - A.media) * 100);
+      $("sVs").textContent = (dif > 0 ? "+" : "") + dif + "%"; $("sVs").className = dif > 0 ? "up" : dif < 0 ? "down" : "";
+    } else { $("sVs").textContent = "–"; $("sVs").className = ""; }
+    $("sPerf").textContent = R.perf;
+    $("sMejor").textContent = C.mejor;
+
+    // Grafico
+    const W = 420, H = 190, L = 36, Rr = 8, T = 18, B = 24, ch = H - T - B, cw = W - L - Rr;
+    const n = R.barras.length, slot = cw / n, bw = Math.max(4, Math.min(34, slot * 0.64));
+    let svg = `<defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color: rgb(var(--e))"/><stop offset="1" style="stop-color: rgb(var(--e)); stop-opacity: .25"/></linearGradient>
+      <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d6"/><stop offset=".25" style="stop-color: rgb(var(--e))"/><stop offset="1" style="stop-color: rgb(var(--e)); stop-opacity: .6"/></linearGradient>
+      <filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>`;
+    [0, .25, .5, .75, 1].forEach(v => {
+      const y = T + ch * (1 - v);
+      svg += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" stroke="#242c3a" stroke-width="1" ${v % .5 ? 'stroke-dasharray="2 4"' : ""}/>`;
+      if (v % .5 === 0) svg += `<text x="${L - 6}" y="${y + 3}" text-anchor="end">${v * 100}%</text>`;
+    });
+    R.barras.forEach((b, i) => {
+      const x = L + slot * i + (slot - bw) / 2, esHoy = b.k === HOY || (periodo === "año" && b.k === HOY.slice(0, 7));
+      if (b.v === null) svg += `<rect x="${x}" y="${T + ch - 3}" width="${bw}" height="3" rx="1.5" fill="#242c3a"/>`;
+      else {
+        const h = Math.max(3, ch * b.v), y = T + ch - h, rx = Math.min(6, bw / 2);
+        if (b.v >= 1) svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="${rx}" style="fill: rgb(var(--e))" opacity=".45" filter="url(#gl)"/>`;
+        svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="${rx}" fill="url(#${b.v >= 1 ? "gp" : "gb"})" ${esHoy ? 'stroke="#eaedf3" stroke-width="1.5"' : ""}><title>${Math.round(b.v * 100)}%</title></rect>`;
+        if (n <= 12) svg += `<text class="val" x="${x + bw / 2}" y="${y - 5}" text-anchor="middle">${Math.round(b.v * 100)}</text>`;
+      }
+      if (b.l) svg += `<text x="${x + bw / 2}" y="${H - 7}" text-anchor="middle" ${esHoy ? 'style="fill: rgb(var(--e)); font-weight:700"' : ""}>${b.l}</text>`;
+    });
+    if (R.media !== null) {
+      const y = T + ch * (1 - R.media);
+      svg += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" style="stroke: rgb(var(--e))" stroke-width="1.5" stroke-dasharray="5 4" opacity=".8"/><rect x="${W - Rr - 66}" y="${y - 16}" width="66" height="14" rx="7" fill="#1a2130"/><text x="${W - Rr - 33}" y="${y - 6}" text-anchor="middle" style="fill: rgb(var(--e))">media ${Math.round(R.media * 100)}%</text>`;
+    }
+    $("chart").innerHTML = svg;
+
+    // Por objetivo
+    pintarMapa();
+    const per = $("per"); per.innerHTML = "";
+    const filas = [];
+    if (!S.habits.length) { per.innerHTML = `<p class="empty">Crea un objetivo para ver su progreso.</p>`; $("insight").textContent = "Crea tu primer objetivo y aquí verás cómo vas."; return; }
+    S.habits.forEach(h => {
+      const ks = R.dias.filter(k => parse(k) <= hoy && k >= h.created && h.days.includes(dow(parse(k))));
+      const hechos = ks.filter(k => (S.log[k] || []).includes(h.id)).length;
+      const p = ks.length ? hechos / ks.length : null;
+      const row = document.createElement("div"); row.className = "per-row";
+      row.innerHTML = `<span>${esc(h.icon || "")} ${esc(h.name)}</span><div class="bar"><i style="width:${(p || 0) * 100}%"></i></div><b>${p === null ? "–" : Math.round(p * 100) + "%"}</b>`;
+      per.appendChild(row);
+      filas.push({ h, p });
+    });
+
+    // Resumen en una frase
+    const quien = { semana: "Esta semana", mes: "Este mes", año: "Este año" }[periodo];
+    const ant = { semana: "la semana pasada", mes: "el mes pasado", año: "el año pasado" }[periodo];
+    let t;
+    if (R.media === null) t = "Todavía no hay datos en este periodo.";
+    else {
+      t = `${quien} vas al <b>${Math.round(R.media * 100)}%</b>`;
+      if (A.media !== null) {
+        const dif = Math.round((R.media - A.media) * 100);
+        t += dif > 0 ? `, ${dif} puntos más que ${ant}` : dif < 0 ? `, ${-dif} puntos menos que ${ant}` : `, igual que ${ant}`;
+      }
+      t += ".";
+      const con = filas.filter(f => f.p !== null).sort((a, b) => b.p - a.p);
+      if (con.length > 1 && con[0].p !== con[con.length - 1].p) t += ` Lo mejor: <b>${esc(con[0].h.name)}</b> (${Math.round(con[0].p * 100)}%). A mejorar: <b>${esc(con[con.length - 1].h.name)}</b> (${Math.round(con[con.length - 1].p * 100)}%).`;
+      const an = R.dias.map(k => S.animo[k]).filter(Boolean);
+      if (an.length >= 3) t += ` Tu ánimo medio: ${CARAS[Math.round(an.reduce((a, b) => a + b, 0) / an.length) - 1]}`;
+    }
+    $("insight").innerHTML = t;
+  }
+
+  // Mapa de todo el año (un cuadrito por dia)
+  function pintarMapa() {
+    $("heatWrap").hidden = periodo !== "año";
+    if (periodo !== "año") return;
+    const y = hoy.getFullYear(), ini = new Date(y, 0, 1), off = dow(ini), cs = 12, gp = 3, L = 18, T = 14;
+    let s = "", i = off, cols = 0;
+    ["L", "", "X", "", "V", "", "D"].forEach((l, r) => { if (l) s += `<text x="0" y="${T + r * (cs + gp) + 9}">${l}</text>`; });
+    for (let d = new Date(ini); d.getFullYear() === y; d = addDays(d, 1), i++) {
+      const col = Math.floor(i / 7), row = i % 7, k = key(d), p = pct(k);
+      cols = col;
+      if (d.getDate() === 1) s += `<text x="${L + col * (cs + gp)}" y="9">${"EFMAMJJASOND"[d.getMonth()]}</text>`;
+      const st = S.usados[k] ? "fill: rgba(120,170,255,.5)" : d > hoy ? "fill: #141922" : p === null ? "fill: #1a2130" : p === 0 ? "fill: #242c3a" : `fill: rgba(var(--e), ${(0.25 + 0.75 * p).toFixed(2)})`;
+      s += `<rect x="${L + col * (cs + gp)}" y="${T + row * (cs + gp)}" width="${cs}" height="${cs}" rx="3" style="${st}"${k === HOY ? ' stroke="#eaedf3" stroke-width="1.5"' : ""}><title>${d.toLocaleDateString("es-ES", { day: "numeric", month: "short" })}${p === null ? "" : ": " + Math.round(p * 100) + "%"}</title></rect>`;
+    }
+    const W = L + (cols + 1) * (cs + gp), H = T + 7 * (cs + gp);
+    const svg = $("heat"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
+    svg.innerHTML = s;
+  }
+
+  function pintarLogros() {
+    const ev = $("evol"), act = etapaDe(C.actual), maxE = etapaDe(C.mejor);
+    ev.innerHTML = ETAPAS.map((e, i) => `<figure class="${i > maxE ? "lock" : ""} ${i === act ? "now" : ""}"><svg viewBox="0 0 120 140" aria-hidden="true">${mascotaSVG(i, e.c, "e" + i)}</svg><figcaption>${i === act ? "<b>" + e.n + "</b>" : e.n}<br>${e.d} días</figcaption></figure>`).join("");
+    const md = $("medals"); md.innerHTML = "";
+    let n = 0;
+    MEDALLAS.forEach(m => {
+      const v = C[m.k], ok = v >= m.g; if (ok) n++;
+      const el = document.createElement("div"); el.className = "medal" + (ok ? "" : " lock");
+      el.innerHTML = medallaSVG(m) + `<b>${m.n}</b><small>${m.t}</small>` + (ok ? "" : `<div class="bar"><i style="width:${Math.min(100, v / m.g * 100)}%"></i></div>`);
+      el.title = ok ? "Conseguida" : `${v} de ${m.g}`;
+      md.appendChild(el);
+    });
+    $("mCount").textContent = `${n} de ${MEDALLAS.length} medallas`;
+    // Medallas nuevas
+    const ganadas = MEDALLAS.filter(m => C[m.k] >= m.g).map(m => m.id);
+    if (S.medals === null) { S.medals = ganadas; save(); return; }
+    ganadas.filter(id => !S.medals.includes(id)).forEach(id => {
+      const m = MEDALLAS.find(x => x.id === id);
+      toast("¡Nueva medalla!", `${m.n}: ${m.t.toLowerCase()}.`, medallaSVG(m).replace("<svg", '<svg class="ico"'));
+    });
+    S.medals = ganadas; save();
+  }
+
+  let notaTimer;
+  function pintarNota() {
+    const t = $("nota");
+    if (document.activeElement !== t) t.value = S.notes[sel] || "";
+    $("t-notas").textContent = sel === HOY ? "Notas de hoy" : "Notas del " + parse(sel).toLocaleDateString("es-ES", { day: "numeric", month: "long" });
+    const m = $("mood"); m.innerHTML = `<span class="label" style="margin-right:4px">Ánimo</span>`;
+    CARAS.forEach((c, i) => {
+      const b = document.createElement("button"); b.textContent = c;
+      b.setAttribute("aria-label", ["Muy mal", "Mal", "Normal", "Bien", "Genial"][i]);
+      b.setAttribute("aria-pressed", S.animo[sel] === i + 1);
+      b.onclick = () => { if (S.animo[sel] === i + 1) delete S.animo[sel]; else S.animo[sel] = i + 1; save(); pintarNota(); pintarProgreso(); };
+      m.appendChild(b);
+    });
+  }
+  const CARAS = ["😞", "😕", "😐", "🙂", "😄"];
+  $("nota").addEventListener("input", e => {
+    const v = e.target.value; if (v.trim()) S.notes[sel] = v; else delete S.notes[sel];
+    save(); $("guardado").textContent = "Guardado";
+    clearTimeout(notaTimer); notaTimer = setTimeout(() => { $("guardado").textContent = ""; memo = {}; C = calc(); pintarLogros(); }, 1200);
+  });
+
+  function pintarRecordatorios() {
+    const ul = $("rems"); ul.innerHTML = "";
+    if (!S.reminders.length) { ul.innerHTML = `<li class="empty">Sin recordatorios. Añade uno abajo.</li>`; return; }
+    S.reminders.slice().sort((a, b) => a.time.localeCompare(b.time)).forEach(r => {
+      const ok = r.doneDay === HOY, li = document.createElement("li"); li.className = "rem" + (ok ? " done" : "");
+      li.innerHTML = `<input type="checkbox" id="r-${r.id}" ${ok ? "checked" : ""} aria-label="Hecho"><time>${esc(r.time)}</time><span>${esc(r.text)}</span><button class="icon-btn" aria-label="Borrar recordatorio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+      li.querySelector("input").onchange = e => { r.doneDay = e.target.checked ? HOY : null; save(); pintarRecordatorios(); };
+      li.querySelector(".icon-btn").onclick = () => { S.reminders = S.reminders.filter(x => x.id !== r.id); save(); pintarRecordatorios(); };
+      ul.appendChild(li);
+    });
+  }
+
+  function todo() {
+    memo = {}; C = calc();
+    pintarTema(); pintarCabecera(); pintarMascota(); pintarObjetivos(); pintarCal(); pintarProgreso(); pintarLogros(); pintarNota(); pintarRecordatorios();
+  }
+
+  // ---------- Eventos ----------
+  $("nuevo").onclick = () => abrirEditor(null);
+  $("edCancelar").onclick = cerrarEditor;
+  document.querySelectorAll(".presets button").forEach(b => b.onclick = () => { edDias = b.dataset.p.split("").map(Number); pintarDiasEditor(); });
+  $("edNombre").addEventListener("keydown", e => { if (e.key === "Enter") $("edGuardar").click(); });
+  $("edGuardar").onclick = () => {
+    const name = $("edNombre").value.trim();
+    if (!name) { $("edNombre").focus(); $("edNombre").placeholder = "Escribe un nombre"; return; }
+    if (!edDias.length) { toast("Elige al menos un día", "Marca los días en los que quieres hacer este objetivo."); return; }
+    const aviso = $("edAviso").checked ? $("edHora").value : null;
+    const meta = $("edTipoCant").checked ? Math.max(1, Math.min(999, parseInt($("edMeta").value, 10) || 1)) : null;
+    const unidad = meta ? $("edUnidad").value.trim() : "";
+    const datos = { name, days: edDias.slice(), aviso, icon: edIcono, meta, unidad };
+    if (editando) Object.assign(editando, datos);
+    else S.habits.push(Object.assign({ id: uid(), created: HOY }, datos));
+    save(); cerrarEditor(); todo();
+  };
+  let borrarPendiente = false;
+  $("edBorrar").onclick = () => {
+    if (!borrarPendiente) { borrarPendiente = true; $("edBorrar").textContent = "¿Seguro? Toca otra vez"; setTimeout(() => { borrarPendiente = false; $("edBorrar").textContent = "Eliminar objetivo"; }, 3000); return; }
+    borrarPendiente = false; $("edBorrar").textContent = "Eliminar objetivo";
+    S.habits = S.habits.filter(h => h !== editando); save(); cerrarEditor(); todo();
+  };
+  $("addRem").onsubmit = e => {
+    e.preventDefault(); const v = $("remTexto").value.trim(); if (!v) return;
+    S.reminders.push({ id: uid(), time: $("remHora").value || "00:00", text: v, doneDay: null });
+    $("remTexto").value = ""; save(); pintarRecordatorios();
+  };
+  $("prev").onclick = () => { vista = new Date(vista.getFullYear(), vista.getMonth() - 1, 1); pintarCal(); };
+  $("next").onclick = () => { vista = new Date(vista.getFullYear(), vista.getMonth() + 1, 1); pintarCal(); };
+  $("volverHoy").onclick = () => { sel = HOY; vista = new Date(hoy.getFullYear(), hoy.getMonth(), 1); todo(); };
+  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+    periodo = b.dataset.p; document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); pintarProgreso();
+  });
+  // Primer arranque: elegir objetivos
+  let elegidas = [];
+  function abrirBienvenida() {
+    elegidas = [0, 1, 2, 3];
+    pintarPlantillas();
+    $("bienvenida").hidden = false;
+    $("bienOk").focus();
+  }
+  function pintarPlantillas() {
+    const c = $("plantillas"); c.innerHTML = "";
+    PLANTILLAS.forEach((p, i) => {
+      const b = document.createElement("button"); b.type = "button";
+      b.setAttribute("aria-pressed", elegidas.includes(i));
+      b.innerHTML = `<span aria-hidden="true">${p.icon}</span><span>${esc(p.name)}${p.meta ? `<br><small style="color:var(--muted)">${p.meta} ${p.unidad} al día</small>` : ""}</span>`;
+      b.onclick = () => { elegidas = elegidas.includes(i) ? elegidas.filter(x => x !== i) : elegidas.concat(i); pintarPlantillas(); };
+      c.appendChild(b);
+    });
+    $("bienOk").textContent = elegidas.length ? `Empezar con ${elegidas.length} ${elegidas.length === 1 ? "objetivo" : "objetivos"}` : "Empezar sin objetivos";
+  }
+  $("reset").onclick = abrirBienvenida;
+  $("bienNo").onclick = () => { $("bienvenida").hidden = true; };
+  $("bienvenida").addEventListener("keydown", e => { if (e.key === "Escape") $("bienvenida").hidden = true; });
+  $("bienOk").onclick = () => {
+    const habits = elegidas.sort((a, b) => a - b).map(i => { const p = PLANTILLAS[i]; return { id: uid(), icon: p.icon, name: p.name, days: p.days || [0, 1, 2, 3, 4, 5, 6], aviso: null, created: HOY, meta: p.meta || null, unidad: p.unidad || "" }; });
+    S = normalizar({ habits, reminders: [], medals: [], demo: false, escudos: 0, revisado: HOY });
+    save(); sel = HOY; vista = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    $("bienvenida").hidden = true; todo();
+    toast("¡Empieza tu racha!", "Marca tus objetivos cada día y tu mascota irá creciendo.");
+  };
+
+  // Copia de seguridad
+  const codigo = () => "RACHA1:" + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  $("copiar").onclick = () => {
+    const txt = codigo();
+    const fallback = () => { $("restaurar").hidden = false; $("restTexto").value = txt; $("restTexto").select(); toast("Copia lista", "Selecciona el texto del cuadro y cópialo (Ctrl+C o mantener pulsado)."); };
+    try { navigator.clipboard.writeText(txt).then(() => toast("Copia guardada", "Pégala en tus notas, un correo o WhatsApp para guardarla."), fallback); } catch (e) { fallback(); }
+  };
+  $("restaurarBtn").onclick = () => { $("restaurar").hidden = !$("restaurar").hidden; $("restTexto").value = ""; $("restTexto").focus(); };
+  $("restOk").onclick = () => {
+    try {
+      const t = $("restTexto").value.trim();
+      if (!t.startsWith("RACHA1:")) throw 0;
+      const datos = JSON.parse(decodeURIComponent(escape(atob(t.slice(7)))));
+      if (!datos.habits) throw 0;
+      S = normalizar(datos); S.demo = false; save(); sel = HOY; todo();
+      $("restaurar").hidden = true; toast("Datos restaurados", "Ya tienes tus objetivos, tu racha y tus notas.");
+    } catch (e) { toast("Esa copia no es válida", "Asegúrate de pegar el texto completo, empieza por RACHA1:"); }
+  };
+  function irA(tab) {
+    $("grid").dataset.tab = tab;
+    document.querySelectorAll("#tabbar button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => irA(b.dataset.tab));
+
+  // ---------- Widget del iPhone (Scriptable) y numero en el icono ----------
+  function urlWidget() {
+    const p = pct(HOY), est = p === null || S.usados[HOY] ? "d" : p >= 1 ? "p" : "h";
+    const lunes = addDays(hoy, -dow(hoy));
+    let sem = "";
+    for (let i = 0; i < 7; i++) {
+      const k = key(addDays(lunes, i));
+      if (k > HOY) sem += "x";
+      else if (k === HOY) sem += est;
+      else { const q = pct(k); sem += q === null || S.usados[k] ? "d" : q >= 1 ? "p" : "f"; }
+    }
+    return "scriptable:///run/Racha?" + new URLSearchParams({ dias: C.actual, escudos: S.escudos, hoy: est, fecha: HOY, lunes: key(lunes), sem });
+  }
+  function ponerInsignia() {
+    try {
+      if (!navigator.setAppBadge) return;
+      if (S.insignia !== false && C.actual > 0) navigator.setAppBadge(C.actual).catch(() => {});
+      else navigator.clearAppBadge().catch(() => {});
+    } catch (e) {}
+  }
+  function pintarWidget() {
+    $("wAuto").checked = !!S.widgetAuto;
+    $("wBadge").checked = S.insignia !== false;
+    const n = "Notification" in window ? Notification.permission : "no";
+    $("wBadgeTxt").textContent = !navigator.setAppBadge ? "Este navegador no deja poner números en el icono. En iPhone funciona con la app añadida a la pantalla de inicio."
+      : n !== "granted" ? "Para ver el número en el icono, activa las notificaciones." : "";
+  }
+  $("wActualizar").onclick = () => { location.href = urlWidget(); };
+  $("wAuto").onchange = e => { S.widgetAuto = e.target.checked; save(); };
+  $("wBadge").onchange = e => { S.insignia = e.target.checked; save(); ponerInsignia(); };
+  $("wCopiar").onclick = () => {
+    const url = "widget/racha-widget.js";
+    const ok = () => { S.widgetAuto = true; save(); pintarWidget(); toast("Código copiado", "Pégalo en un script nuevo de Scriptable y llámalo Racha."); };
+    const abrir = () => { window.open(url, "_blank"); toast("Copia el código", "Se ha abierto el código del widget: selecciónalo todo y cópialo."); };
+    const pedir = () => fetch(url).then(r => { if (!r.ok) throw 0; return r.text(); });
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        navigator.clipboard.write([new ClipboardItem({ "text/plain": pedir().then(t => new Blob([t], { type: "text/plain" })) })]).then(ok, abrir);
+      } else pedir().then(t => navigator.clipboard.writeText(t)).then(ok, abrir);
+    } catch (e) { abrir(); }
+  };
+
+  // ---------- App instalable (solo cuando se abre desde su propia web, no dentro de Claude) ----------
+  let promptInstalar = null;
+  const enMarco = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+  const instalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  function pintarApp() {
+    $("appRow").hidden = enMarco || location.protocol === "file:";
+    $("appOk").hidden = !instalada;
+    $("instalar").hidden = !promptInstalar || instalada;
+    $("iosAyuda").hidden = !(esIOS && !instalada);
+    const n = "Notification" in window ? Notification.permission : "no";
+    $("notifBtn").hidden = n !== "default";
+    $("notifTxt").textContent = n === "granted" ? "Notificaciones activadas: te avisaré aunque la app esté en segundo plano."
+      : n === "denied" ? "Las notificaciones están bloqueadas. Puedes activarlas en los ajustes del navegador."
+      : n === "no" ? (esIOS && !instalada ? "En iPhone, las notificaciones funcionan después de añadir la app a la pantalla de inicio." : "Este navegador no permite notificaciones.")
+      : "Las notificaciones te avisan de tus objetivos y recordatorios.";
+  }
+  function notificar(t, b) {
+    try {
+      if (!("Notification" in window) || Notification.permission !== "granted" || !navigator.serviceWorker) return;
+      navigator.serviceWorker.ready.then(r => r.showNotification(t, { body: b, icon: "iconos/icono-192.png", badge: "iconos/icono-192.png", tag: t })).catch(() => {});
+    } catch (e) {}
+  }
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); promptInstalar = e; pintarApp(); });
+  addEventListener("appinstalled", () => { promptInstalar = null; toast("¡App instalada!", "Ya tienes Racha en tu pantalla de inicio."); pintarApp(); });
+  $("instalar").onclick = async () => {
+    if (!promptInstalar) return;
+    promptInstalar.prompt();
+    try { await promptInstalar.userChoice; } catch (e) {}
+    promptInstalar = null; pintarApp();
+  };
+  $("notifBtn").onclick = async () => {
+    try { await Notification.requestPermission(); } catch (e) {}
+    pintarApp();
+    if (Notification.permission === "granted") notificar("Notificaciones activadas", "Te avisaré de tus objetivos y recordatorios.");
+    pintarWidget(); ponerInsignia();
+  };
+  if (!enMarco && "serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  pintarApp();
+  pintarWidget();
+
+  aplicarEscudos();
+  todo();
+  revisarAvisos();
+  setInterval(revisarAvisos, 30000);
+})();
+</script>
+</body>
+</html>
